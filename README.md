@@ -38,7 +38,27 @@ curl http://localhost:8080/api/jiosaavn/top-artists
 
 # Get last scraping timestamp
 curl http://localhost:8080/api/jiosaavn/last-scraped
+
+# Home page shelves for a language (default: hindi)
+curl "http://localhost:8080/api/jiosaavn/homepage?language=punjabi"
+
+# What people are searching for now
+curl http://localhost:8080/api/jiosaavn/top-searches
+
+# Lyrics, with a time for each line when available (404 if there are none)
+curl http://localhost:8080/api/jiosaavn/songs/aRZbUYD7/lyrics
+
+# Songs to play next (empty list when JioSaavn has none)
+curl http://localhost:8080/api/jiosaavn/songs/aRZbUYD7/similar
 ```
+
+Home languages: hindi, english, punjabi, tamil, telugu, marathi, gujarati, bengali, kannada, bhojpuri, malayalam, urdu, haryanvi, rajasthani, odia, assamese.
+
+### 🗄️ How the newer endpoints stay fast and available
+
+Home, top searches, lyrics and similar songs are fetched on demand and cached in Redis. A stale copy is returned at once and refreshed in the background, and the last good copy is kept for 30 days if JioSaavn or LRCLIB is down. Lyrics come from [LRCLIB](https://lrclib.net) first, then JioSaavn.
+
+On Render, requests are limited per visitor using Cloudflare's `CF-Connecting-IP` header.
 
 ### 🔗 Using Playlist IDs with saavn.sumit.co
 
@@ -134,14 +154,19 @@ The scraper runs automatically:
 ```
 src/
 ├── controllers/
-│   └── jiosaavn.controller.ts    # API request handlers
+│   ├── jiosaavn.controller.ts    # Scraped lists
+│   └── listening.controller.ts   # Home, top searches, lyrics, similar songs
 ├── services/
-│   └── jiosaavn.scraper.ts       # Web scraping logic
+│   ├── home.service.ts           # Home by language, top searches
+│   ├── jiosaavn.client.ts        # JioSaavn JSON API
+│   ├── jiosaavn.scraper.ts       # Web scraping logic
+│   └── song.service.ts           # Lyrics and similar songs
 ├── routes/
 │   └── jiosaavn.routes.ts        # API route definitions
 ├── jobs/
 │   └── jiosaavn.cron.ts          # Cron job scheduler
 ├── utils/
+│   ├── cache.util.ts             # Cache that falls back to the last good copy
 │   ├── redis.util.ts             # Redis client
 │   └── logger.util.ts            # Logger utility
 ├── index.ts                       # Express app setup

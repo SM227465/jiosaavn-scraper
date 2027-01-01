@@ -21,14 +21,11 @@ const getRedisClient = (): RedisClientType => {
   if (!redisClient) {
     redisClient = createClient({
       url: buildRedisUrl(),
+      // Fail at once while disconnected so requests can fall back to live data instead of hanging.
+      disableOfflineQueue: true,
       socket: {
-        reconnectStrategy: (retries) => {
-          if (retries > 10) {
-            logger.error('Too many Redis reconnection attempts, giving up');
-            return new Error('Too many retries');
-          }
-          return retries * 100;
-        },
+        // Never give up: stopping would leave the API broken until someone restarts it.
+        reconnectStrategy: (retries) => Math.min(retries * 100, 5000),
       },
     }) as RedisClientType;
 
