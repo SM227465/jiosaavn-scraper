@@ -1,7 +1,7 @@
-import express, { Express } from 'express'
+import express, { type Express, type Request } from 'express'
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import errorHandler from './controllers/error.controller';
 import { jioSaavnRouter } from './routes/jiosaavn.routes';
 
@@ -20,10 +20,18 @@ app.use(
   })
 );
 
+// Render puts Cloudflare in front of this service, so req.ip is a proxy shared by many people.
+// Cloudflare overwrites this header, so clients cannot fake it there. It is ignored anywhere else.
+export const clientKey = (req: Request) => {
+  const visitorIp = process.env.RENDER ? req.get('cf-connecting-ip') : undefined;
+  return ipKeyGenerator(visitorIp ?? req.ip ?? 'unknown');
+};
+
 const limiter = rateLimit({
+  keyGenerator: clientKey,
   max: 900,
   windowMs: 60 * 60 * 1000,
-  message: 'Too many request from your IP, please try again in an hour.',
+  message: { success: false, message: 'Too many requests. Please try again later.' },
 });
 app.use('/api', limiter);
 

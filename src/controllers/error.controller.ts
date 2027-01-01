@@ -37,7 +37,7 @@ const errorHandler = (err: any, req: Request, res: Response, next: NextFunction)
 //     handleDbValidationError(error, res);
   } else {
     return res.status(err.statusCode).json({
-      success: err.success,
+      success: false,
       message: err.message,
     });
   }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { jioSaavnController } from '../controllers/jiosaavn.controller';
+import { homePage, lyrics, requireSongId, similarSongs, topSearches } from '../controllers/listening.controller';
 
 const router: Router = Router();
 
@@ -21,7 +22,16 @@ router.get('/top-artists', jioSaavnController.getTopArtists.bind(jioSaavnControl
 // GET /api/jiosaavn/last-scraped - Get last scraping timestamp
 router.get('/last-scraped', jioSaavnController.getLastScraped.bind(jioSaavnController));
 
-// GET /api/jiosaavn/homepage - Get homepage data with all modules
-router.get('/homepage', jioSaavnController.getHomePage.bind(jioSaavnController));
+// GET /api/jiosaavn/homepage?language=hindi - Get homepage data with all modules
+router.get('/homepage', homePage);
+
+// GET /api/jiosaavn/top-searches - What people are searching for now
+router.get('/top-searches', topSearches);
+
+// GET /api/jiosaavn/songs/:id/lyrics - Lyrics, time-synced when available
+router.get('/songs/:id/lyrics', requireSongId, lyrics);
+
+// GET /api/jiosaavn/songs/:id/similar - Songs to play next (IDs for saavn.sumit.co API)
+router.get('/songs/:id/similar', requireSongId, similarSongs);
 
 export { router as jioSaavnRouter };
