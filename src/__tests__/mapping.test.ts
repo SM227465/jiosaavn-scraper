@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { Request } from 'express';
 import { buildHomePage } from '../services/home.service';
 import { mapItem } from '../services/mapItem';
-import { parseLrc, pickTrack, searchTitle } from '../services/song.service';
+import { parseLrc, parseWordTimes, pickLyrics, pickTrack, searchTitle } from '../services/song.service';
 import app, { clientKey } from '../server';
 
 const url = 'https://www.jiosaavn.com/x';
@@ -54,6 +54,56 @@ describe('lyrics', () => {
     expect(pickTrack([plain, hindi, latin], 200)).toBe(latin);
     expect(pickTrack([plain, hindi], 200)).toBe(hindi);
     expect(pickTrack([{ ...latin, duration: 240 }], 200)).toBeUndefined();
+  });
+
+  const wordFile = `
+lines:
+- text: One two three
+  start_ms: 1000
+  end_ms: 4000
+  words:
+  - text: 'One '
+    start_ms: 1000
+  - text: 'two '
+    start_ms: 1300
+  - text: three
+    start_ms: 1600
+- text: 1999
+  start_ms: 7000
+  end_ms: 8000
+  words:
+  - text: 1999
+    start_ms: 7000
+- text: true
+  start_ms: 8000
+  end_ms: 9000`;
+
+  it('reads word times as text and marks where the singing stops', () => {
+    expect(parseWordTimes(wordFile)).toEqual([
+      { time: 1, text: 'One two three', words: [{ time: 1, text: 'One ' }, { time: 1.3, text: 'two ' }, { time: 1.6, text: 'three' }] },
+      { time: 4, text: '' },
+      { time: 7, text: '1999', words: [{ time: 7, text: '1999' }] },
+      { time: 8, text: 'true' },
+      { time: 9, text: '' },
+    ]);
+  });
+
+  it('ignores word times that are broken', () => {
+    expect(parseWordTimes('lines: [')).toEqual([]);
+    expect(parseWordTimes('lyrics: none')).toEqual([]);
+    expect(parseWordTimes(wordFile.replace('start_ms: 1600', 'start_ms: 200'))).toEqual([]);
+    expect(parseWordTimes(wordFile.replace('start_ms: 1300', 'start_ms: soon'))).toEqual([]);
+  });
+
+  it('uses word times only when they fit the recording', () => {
+    const line = { duration: 200, syncedLyrics: '[00:01.10] one two three\n[00:07.00] 1999' };
+    const word = { duration: 200.6, syncedLyrics: '[00:01.00] One two three', hasWordSync: true, lyricsfile: wordFile };
+    expect(pickLyrics([line, word], 200)?.track).toBe(word);
+    expect(pickLyrics([line, { ...word, duration: 202 }], 200)?.track).toBe(line);
+    const shifted = { ...line, syncedLyrics: '[00:02.60] one two three\n[00:10.00] 1999' };
+    expect(pickLyrics([shifted, word], 200)).toMatchObject({ track: shifted, synced: [{ time: 2.6 }, { time: 10 }] });
+    expect(pickLyrics([line, { ...word, lyricsfile: 'lines: [' }], 200)?.track).toBe(line);
+    expect(pickLyrics([], 200)).toBeUndefined();
   });
 
   it('strips film credits from titles', () => {

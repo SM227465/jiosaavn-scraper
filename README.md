@@ -45,7 +45,7 @@ curl "http://localhost:8080/api/jiosaavn/homepage?language=punjabi"
 # What people are searching for now
 curl http://localhost:8080/api/jiosaavn/top-searches
 
-# Lyrics, with a time for each line when available (404 if there are none)
+# Lyrics, with a time for each line, and each word, when available (404 if there are none)
 curl http://localhost:8080/api/jiosaavn/songs/aRZbUYD7/lyrics
 
 # Songs to play next (empty list when JioSaavn has none)
@@ -56,7 +56,7 @@ Home languages: hindi, english, punjabi, tamil, telugu, marathi, gujarati, benga
 
 ### 🗄️ How the newer endpoints stay fast and available
 
-Home, top searches, lyrics and similar songs are fetched on demand and cached in Redis. A stale copy is returned at once and refreshed in the background, and the last good copy is kept for 30 days if JioSaavn or LRCLIB is down. Lyrics come from [LRCLIB](https://lrclib.net) first, then JioSaavn.
+Home, top searches, lyrics and similar songs are fetched on demand and cached in Redis. A stale copy is returned at once and refreshed in the background, and the last good copy is kept for 30 days if JioSaavn or LRCLIB is down. Lyrics come from [LRCLIB](https://lrclib.net) first, then JioSaavn. Word times are only used when LRCLIB has them for the same recording: within 1 second of the song's length, and in step with its other timed lyrics. A line with an empty `text` marks where the singing stops.
 
 On Render, requests are limited per visitor using Cloudflare's `CF-Connecting-IP` header.
 
